@@ -1,0 +1,53 @@
+name: Build and deploy to Surge
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: surge-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  site:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      SURGE_DOMAIN: ${{ vars.SURGE_DOMAIN || 'tianyuan-yuyou.surge.sh' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - name: Check JavaScript and build static site
+        run: npm run build
+      - name: Retain built site
+        uses: actions/upload-artifact@v4
+        with:
+          name: site
+          path: dist/
+          if-no-files-found: error
+          retention-days: 7
+      - name: Deploy to Surge
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        run: npm run deploy
+        env:
+          SURGE_TOKEN: ${{ secrets.SURGE_TOKEN }}
+          SURGE_LOGIN: ${{ secrets.SURGE_LOGIN }}
+      - name: Verify published homepage
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        shell: bash
+        run: |
+          curl --fail --silent --show-error --location \
+            --retry 5 --retry-all-errors --retry-delay 5 --max-time 30 \
+            "https://${SURGE_DOMAIN}/?deployment=${GITHUB_SHA}" -o "$RUNNER_TEMP/surge-index.html"
+          cmp dist/index.html "$RUNNER_TEMP/surge-index.html"
+          printf '網站已部署並驗證：https://%s\n' "$SURGE_DOMAIN" >> "$GITHUB_STEP_SUMMARY"

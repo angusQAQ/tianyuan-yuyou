@@ -109,9 +109,48 @@ npx --yes serve .
 
 ---
 
+## GitHub Actions → Surge 部署
+
+部署流程：**GitHub 儲存程式碼 → GitHub Actions 檢查及建置 → 發布到 Surge → 核對線上首頁**。參考「[速攻文憑試](https://github.com/angusQAQ/hkdse-chi)」的自動部署方式。
+
+預設發布網址為 `https://tianyuan-yuyou.surge.sh`，首次成功部署後才會生效。原有 GitHub Pages 網址繼續保留。
+
+### 首次設定
+
+在本倉庫的 [Settings → Secrets and variables → Actions](https://github.com/angusQAQ/tianyuan-yuyou/settings/secrets/actions) 設定以下 **Repository secrets**：
+
+| 名稱 | 內容 |
+|------|------|
+| `SURGE_TOKEN` | 有權發布目標網站的 Surge 帳號 token |
+| `SURGE_LOGIN` | 同一 Surge 帳號的登入電郵 |
+
+可在自己的電腦以 Surge CLI 登入並取得部署 token；憑證只放入 GitHub Secrets，不要寫進原始碼、commit 或聊天訊息。另一個倉庫的 Repository secrets 不會自動共用；若已使用 Organization secrets，須確認此倉庫獲准存取。
+
+若要使用另一個網站網址，在同一設定頁的 **Variables** 新增 `SURGE_DOMAIN`，例如 `your-site.surge.sh`，只填主機名稱，不含 `https://` 或路徑。帳號必須擁有該網域的發布權限。
+
+### 自動與手動發布
+
+- 每次推送至 `main`，`.github/workflows/deploy-surge.yml` 會自動執行。
+- Pull request 只執行安裝、檢查和建置，不會部署。
+- 可到 [Actions → Build and deploy to Surge](https://github.com/angusQAQ/tianyuan-yuyou/actions/workflows/deploy-surge.yml) 選擇 **Run workflow**，使用 `main` 手動發布。
+- 建置會先檢查 JavaScript 語法，再把 `index.html`、CSS、manifest、`js/`、`art/`、`audio/` 複製至 `dist/`。只有 `dist/` 會發布，建置結果亦會保存為 Actions artifact 七天。
+- 部署後會透過 HTTPS 下載首頁，與本次建置的 `index.html` 比對。請確認 Actions 的部署和驗證步驟均成功；缺少憑證或網域權限時會失敗，不代表網站已上線。
+
+本機重現建置（Node.js 22 或以上）：
+
+```bash
+npm ci
+npm run build
+python3 -m http.server 3000 --bind 0.0.0.0 --directory dist
+```
+
+需要從本機發布時，先建置，再於已安全設定 `SURGE_TOKEN`、`SURGE_LOGIN`（及選填 `SURGE_DOMAIN`）的環境執行 `npm run deploy`。瀏覽器仍需連線 `unpkg.com` 載入 Three.js。
+
+---
+
 ## 倉庫說明
 
-- 本專案為靜態網頁，部署於 GitHub Pages。  
+- 本專案為靜態網頁，可透過 GitHub Actions 部署至 Surge，並保留 GitHub Pages。
 - 遊戲內容與介面文案均為繁體中文，依現代漢語書面語書寫。  
 - 截圖取自實際遊玩畫面，置於 `readme-shots/`。
 

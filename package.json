@@ -1,0 +1,16 @@
+{
+  "name": "tianyuan-yuyou",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "check": "node --check js/main.js && node --check js/balance.js",
+    "build": "npm run check && node scripts/build.mjs",
+    "deploy": "node scripts/deploy.mjs"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "devDependencies": {
+    "surge": "0.58.1"
+  }
+}
