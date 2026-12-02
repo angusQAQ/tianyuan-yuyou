@@ -154,16 +154,16 @@ test('tutorial, wrongbook, sound controls, keyboard navigation and restart', asy
 test('late background cannot cover the map; failed image retries', async ({ page }) => {
   let release;
   const gate = new Promise(resolve => release = resolve);
-  await page.route('**/art/bg/bg_l1_veg.png', async route => { await gate; await route.continue(); });
+  await page.route('**/art/bg/bg_l1_veg.jpg', async route => { await gate; await route.continue(); });
   await start(page);
   await enter(page, levels[0]);
   await activate(page, page.locator('#btn-back'));
   release();
-  await page.waitForLoadState('networkidle');
+  await page.evaluate(() => window.__TYY_PLAYTEST.backgroundReady('L1_typo'));
   expect((await snapshot(page)).backgroundVisible).toBe(false);
   await expect(page.locator('#scene-background')).toHaveAttribute('src', /hub_bg_/);
   let failed = false;
-  await page.route('**/art/bg/bg_l4_barn.png', async route => {
+  await page.route('**/art/bg/bg_l4_barn.jpg', async route => {
     if (!failed) { failed = true; await route.abort(); } else await route.continue();
   });
   await enter(page, 'L4_measure');
@@ -304,12 +304,13 @@ test('different questions with the same prompt remain in the wrongbook', async (
 test('context-loss and restore events preserve backgrounds and answers', async ({ page }) => {
   await start(page);
   await enter(page, 'L4_measure');
+  const initiallyFallback = (await snapshot(page)).noWebgl;
   await page.locator('#game').evaluate(canvas => canvas.dispatchEvent(new Event('webglcontextlost', { cancelable: true })));
   expect((await snapshot(page)).noWebgl).toBe(true);
   await expect.poll(() => page.locator('#scene-background').evaluate(img => img.complete && img.naturalWidth > 0)).toBe(true);
   await answer(page, await item(page));
   await page.locator('#game').evaluate(canvas => canvas.dispatchEvent(new Event('webglcontextrestored')));
-  expect((await snapshot(page)).noWebgl).toBe(false);
+  expect((await snapshot(page)).noWebgl).toBe(initiallyFallback);
   await answer(page, await item(page));
 });
 

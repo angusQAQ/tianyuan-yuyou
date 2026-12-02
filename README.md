@@ -156,6 +156,8 @@ python3 -m http.server 3000 --bind 0.0.0.0 --directory dist
 
 需要從本機發布時，先建置，再於已安全設定 `SURGE_TOKEN`、`SURGE_LOGIN`（及選填 `SURGE_DOMAIN`）的環境執行 `npm run deploy`。Three.js 0.160.0 已隨網站提供於 `js/vendor/`，授權見同目錄的 `THREE-LICENSE.txt`；遊玩時無需連線外部 CDN。WebGL 不可用或中斷時，會使用原生圖片背景繼續答題。
 
+目前使用的圖片副檔名須與實際編碼一致。部分舊 PNG 網址為相容已快取的版本而保留，新版會使用格式正確的 JPEG 網址。
+
 ### 遊戲回歸檢查
 
 ```bash

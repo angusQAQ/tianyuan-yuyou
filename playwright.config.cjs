@@ -17,7 +17,9 @@ module.exports = defineConfig({
   testDir: './tests', testMatch: '**/*.spec.cjs',
   timeout: 180000, expect: { timeout: 8000 }, workers: 2,
   fullyParallel: true, forbidOnly: !!process.env.CI, retries: 0,
-  reporter: [['list'], ['html', { open: 'never' }]],
+  reporter: process.env.GITHUB_ACTIONS
+    ? [['github'], ['list'], ['html', { open: 'never' }]]
+    : [['list'], ['html', { open: 'never' }]],
   use: {
     baseURL: process.env.QA_BASE_URL || 'http://127.0.0.1:3000/',
     reducedMotion: 'reduce',

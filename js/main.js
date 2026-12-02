@@ -77,10 +77,10 @@ const loadingEl = document.getElementById('loading');
 const loadingArt = document.getElementById('loading-art');
 
 const BG = {
-  L1_typo: 'art/bg/bg_l1_veg.png',
-  L2_reorder_sentence: 'art/bg/bg_l2_pond.png',
-  L3_paragraph: 'art/bg/bg_l3_pasture.png',
-  L4_measure: 'art/bg/bg_l4_barn.png',
+  L1_typo: 'art/bg/bg_l1_veg.jpg',
+  L2_reorder_sentence: 'art/bg/bg_l2_pond.jpg',
+  L3_paragraph: 'art/bg/bg_l3_pasture.jpg',
+  L4_measure: 'art/bg/bg_l4_barn.jpg',
   L5_picture_sentence: 'art/bg/bg_l5_orchard.png'
 };
 const NPC_IMG = {
@@ -664,10 +664,10 @@ function tileLabelText(tile) {
 }
 
 const TUTORIAL_PAGES = [
-  'art/ui/tutorial/tut_01_l1_tap.png',
-  'art/ui/tutorial/tut_02_l2_tap.png',
-  'art/ui/tutorial/tut_03_l3_tap.png',
-  'art/ui/tutorial/tut_04_l4_measure.png'
+  'art/ui/tutorial/tut_01_l1_tap.jpg',
+  'art/ui/tutorial/tut_02_l2_tap.jpg',
+  'art/ui/tutorial/tut_03_l3_tap.jpg',
+  'art/ui/tutorial/tut_04_l4_measure.jpg'
 ];
 
 /** R7 — 教學圖預載：url → Image（已 decode） */
@@ -2339,6 +2339,11 @@ try {
 try {
   window.__TYY_PLAYTEST = {
     goMap() { showMap(); return this.snapshot(); },
+    async backgroundReady(levelId) {
+      if (!BG[levelId]) throw new Error('unknown background');
+      await loadTex(BG[levelId]);
+      return this.snapshot();
+    },
     /** R37：模擬本局印章狀態後回 map（可觸發全通稱讚） */
     setDone(map) {
       state.done = { ...EMPTY_DONE(), ...(map || {}) };

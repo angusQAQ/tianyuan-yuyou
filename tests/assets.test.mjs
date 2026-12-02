@@ -77,3 +77,19 @@ test('all question and difficulty combinations have selectable, unambiguous answ
   }
   assert.ok(checked > 400);
 });
+
+test('active image extensions match their encoded format', async () => {
+  const images = new Set();
+  for (const file of ['index.html', 'style.css', 'js/main.js', 'js/balance.js', 'manifest.webmanifest']) {
+    for (const m of (await readFile(file, 'utf8')).matchAll(/art\/[^'"\s)<>`]+\.(?:png|jpe?g|webp)/g)) images.add(m[0]);
+  }
+  for (const path of [...images]) {
+    if (path.startsWith('art/story/') && /\.jpg$/.test(path)) images.add(path.replace(/\.jpg$/, '.png'));
+  }
+  for (const path of images) {
+    const bytes = await readFile(path);
+    if (path.endsWith('.png')) assert.equal(bytes.subarray(0, 8).toString('hex'), '89504e470d0a1a0a', path);
+    else if (/\.jpe?g$/.test(path)) assert.equal(bytes.subarray(0, 3).toString('hex'), 'ffd8ff', path);
+    else assert.equal(bytes.toString('ascii', 8, 12), 'WEBP', path);
+  }
+});

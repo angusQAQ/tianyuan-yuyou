@@ -13,9 +13,11 @@ files = ['index.html', 'style.css', 'js/main.js', 'js/balance.js',
 for attempt in range(12):
     try:
         for name in files:
-            with urlopen(urljoin(base, name), timeout=30) as response:
+            expected = hashlib.sha256((root / name).read_bytes()).digest()
+            url = urljoin(base, name) + f'?verify={expected.hex()[:12]}&attempt={attempt}'
+            with urlopen(url, timeout=30) as response:
                 actual = hashlib.sha256(response.read()).digest()
-            if actual != hashlib.sha256((root / name).read_bytes()).digest():
+            if actual != expected:
                 raise ValueError(f'{name} is not the current version')
         print(f'PASS: {len(files)} public game files match this checkout: {base}')
         break
