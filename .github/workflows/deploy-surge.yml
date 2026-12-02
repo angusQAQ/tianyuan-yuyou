@@ -15,7 +15,29 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  game-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium webkit
+      - run: npm run test:assets
+      - run: npm test
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: game-test-results
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 7
   site:
+    needs: game-tests
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
@@ -51,3 +73,38 @@ jobs:
             "https://${SURGE_DOMAIN}/?deployment=${GITHUB_SHA}" -o "$RUNNER_TEMP/surge-index.html"
           cmp dist/index.html "$RUNNER_TEMP/surge-index.html"
           printf '網站已部署並驗證：https://%s\n' "$SURGE_DOMAIN" >> "$GITHUB_STEP_SUMMARY"
+  live-tests:
+    needs: site
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: github-pages
+            url: https://angusqaq.github.io/tianyuan-yuyou/
+          - name: surge
+            url: https://${{ vars.SURGE_DOMAIN || 'tianyuan-yuyou.surge.sh' }}/
+    env:
+      QA_BASE_URL: ${{ matrix.url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium webkit
+      - name: Check deployed version
+        run: python3 scripts/verify-site.py "$QA_BASE_URL"
+      - name: Test deployed game with desktop and iPhone Safari engine
+        run: npm test -- --project desktop --project safari-desktop --project safari-iphone
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: live-tests-${{ matrix.name }}
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 7

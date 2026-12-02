@@ -23,4 +23,7 @@
 - 專案為靜態 HTML／CSS／JavaScript 遊戲。直接開發無需編譯；Surge 部署使用 Node.js 22 或以上，執行 `npm ci` 及 `npm run build`，產物在 `dist/`。
 - 可在倉庫根目錄執行 `python3 -m http.server 3000 --bind 0.0.0.0` 啟動本地伺服器；檢查部署產物時加上 `--directory dist`。雲端保留的 8000 埠不要使用。
 - JavaScript 修改需檢查語法，並在瀏覽器驗證受影響的互動；版面修改需檢查桌面及手機尺寸。
-- 瀏覽器透過 `https://unpkg.com/three@0.160.0/build/three.module.js` 載入 Three.js，需要該網域的網路存取。
+- Three.js 0.160.0 隨網站提供於 `js/vendor/`，保留授權文件；遊玩不依賴外部 CDN。背景與答題在 WebGL 不可用時也須保持可用。
+- 修改遊戲機制或版面後，執行 `npm run test:assets` 和 `npm test`；Playwright 涵蓋桌面、iPhone 觸控尺寸與 WebKit。保留失敗證據，修正後重測受影響流程，不得把模擬結果當作 iPhone 真機驗證。
+- 答對與關卡完成畫面應等待學生點選「繼續」／「返回農場」，避免自動計時換題打斷閱讀或令按鍵消失。
+- 前端 JavaScript／CSS 更新時，同步更新 `index.html` 的 `app-version` 與樣式表版本查詢字串，避免舊快取混用新舊介面；核對兩站版本。

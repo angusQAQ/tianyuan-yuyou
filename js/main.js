@@ -1,7 +1,8 @@
-import * as THREE from 'three';
+import * as THREE from './vendor/three.module.js';
 import { BALANCE, LEVELS, getLevelItems, drawLevelItems, reshuffleAllPools, resolveItem, getSpots, getCow } from './balance.js';
 
 const canvas = document.getElementById('game');
+const sceneBackground = document.getElementById('scene-background');
 const goalEl = document.getElementById('goal');
 const progressEl = document.getElementById('progress');
 const mapLabels = document.getElementById('map-labels');
@@ -12,6 +13,9 @@ const promptEl = document.getElementById('prompt');
 const sentenceCharsEl = document.getElementById('sentence-chars');
 const storyZone = document.getElementById('story-zone');
 const storyPic = document.getElementById('story-pic');
+const storyStatus = document.getElementById('story-status');
+const storyStatusText = document.getElementById('story-status-text');
+const btnStoryRetry = document.getElementById('btn-story-retry');
 const tilesEl = document.getElementById('tiles');
 const slotsEl = document.getElementById('slots');
 const slotZone = document.getElementById('slot-zone');
@@ -151,7 +155,8 @@ function loadWrongBook() {
     const raw = localStorage.getItem(WRONGBOOK_LS_KEY);
     if (!raw) return [];
     const arr = JSON.parse(raw);
-    return Array.isArray(arr) ? arr : [];
+    return Array.isArray(arr) ? arr.filter(e => e && typeof e === 'object'
+      && typeof e.levelId === 'string' && typeof e.prompt === 'string') : [];
   } catch (_) {
     return [];
   }
@@ -163,8 +168,8 @@ function saveWrongBook(entries) {
   } catch (_) {}
 }
 
-function wrongBookDedupeKey(levelId, prompt) {
-  return `${levelId}||${String(prompt || '').trim()}`;
+function wrongBookDedupeKey(levelId, prompt, answer, pic) {
+  return JSON.stringify([levelId, String(prompt || '').trim(), answer || '', pic || '']);
 }
 
 function formatCorrectAnswer(levelId, item) {
@@ -204,10 +209,11 @@ function addWrongBookEntry({ levelId, item, reason, explain } = {}) {
     reason: reason || it.explainWrong || it.distractorHint || '作答不正確',
     explain: explain || it.explainCorrect || it.explainWrong || '',
     answer,
+    pic: it.pic || '',
     ts: Date.now()
   };
-  const key = wrongBookDedupeKey(lid, prompt);
-  const list = loadWrongBook().filter((e) => wrongBookDedupeKey(e.levelId, e.prompt) !== key);
+  const key = wrongBookDedupeKey(lid, prompt, answer, entry.pic);
+  const list = loadWrongBook().filter((e) => wrongBookDedupeKey(e.levelId, e.prompt, e.answer, e.pic) !== key);
   list.unshift(entry);
   saveWrongBook(list);
 }
@@ -264,6 +270,7 @@ function setWrongbookOpen(open) {
     setVolumePanelOpen(false);
     renderWrongBookPanel();
   }
+  syncOverlayBlock();
 }
 
 const VOL_LS_KEY = 'tyy_audio_r17';
@@ -516,17 +523,30 @@ function setStoryPic(picPath) {
   const gen = ++storyPicLoadGen;
   storyPic.classList.add('is-loading');
   storyPic.alt = '故事圖載入中';
-  // 唔清舊 src，避免長卡白屏；新圖 ready 先換
-  preloadStoryPic(picPath).then((url) => {
+  poolZone.inert = true;
+  slotZone.inert = true;
+  storyZone.setAttribute('aria-busy', 'true');
+  storyStatus?.classList.remove('hidden');
+  btnStoryRetry?.classList.add('hidden');
+  if (storyStatusText) storyStatusText.textContent = '故事圖載入中……';
+  preloadStoryPic(picPath).then(async (url) => {
     if (gen !== storyPicLoadGen) return;
     if (url) {
       storyPic.src = url;
+      try { await storyPic.decode(); } catch (_) {}
+      if (gen !== storyPicLoadGen) return;
       storyPic.alt = '故事圖';
+      storyPic.classList.remove('is-loading');
+      storyStatus?.classList.add('hidden');
+      poolZone.inert = false;
+      slotZone.inert = false;
     } else {
       storyPic.removeAttribute('src');
-      storyPic.alt = '故事圖';
+      storyPic.alt = '故事圖暫時無法載入';
+      if (storyStatusText) storyStatusText.textContent = '故事圖暫時無法載入，請按重試。';
+      btnStoryRetry?.classList.remove('hidden');
     }
-    storyPic.classList.remove('is-loading');
+    storyZone.setAttribute('aria-busy', 'false');
   });
 }
 
@@ -536,6 +556,10 @@ function clearStoryPic() {
   storyPic.classList.remove('is-loading');
   storyPic.removeAttribute('src');
   storyPic.alt = '故事圖';
+  storyStatus?.classList.add('hidden');
+  poolZone.inert = false;
+  slotZone.inert = false;
+  storyZone?.setAttribute('aria-busy', 'false');
 }
 
 function preloadUpcomingStoryPics() {
@@ -585,73 +609,38 @@ function instantPress(el) {
   try { beep('tap'); } catch (_) {}
 }
 
-/**
- * R10：opts.immediate=true → pointerdown 即執行（字塊／選項／熱點，iPhone 不感延遲）
- * 其餘導航掣可維持 down 視覺＋up 觸發，避免拖移誤觸。
- */
-function onPointerActivate(el, handler, opts = {}) {
+/** Show press feedback on down; activate once through the native click. */
+function onPointerActivate(el, handler) {
   if (!el || el.dataset.ptrBound === '1') return;
   el.dataset.ptrBound = '1';
-  const immediate = !!opts.immediate;
-  // R27：allowPan=true → 唔 preventDefault，直向滑動當捲頁；位移超過門檻取消點選
-  const allowPan = !!opts.allowPan;
   let armed = false;
-  let fromPtr = false;
-  let lastAt = 0;
   let startX = 0;
   let startY = 0;
   let panned = false;
 
-  const fire = (e) => {
-    const now = performance.now();
-    if (now - lastAt < 280) return; // 防雙擊／click 再觸
-    lastAt = now;
-    fromPtr = true;
-    handler(e);
-    window.setTimeout(() => { fromPtr = false; }, 350);
-  };
-
   el.addEventListener('pointerdown', (e) => {
     if (e.button != null && e.button !== 0) return;
-    if (!allowPan) {
-      // 阻止 iOS 後續 300ms click／選取
-      try { e.preventDefault(); } catch (_) {}
-    }
     armed = true;
     panned = false;
     startX = e.clientX;
     startY = e.clientY;
     instantPress(el);
-    if (immediate && !allowPan) fire(e);
-  }, { passive: allowPan });
+  }, { passive: true });
 
-  if (allowPan) {
-    el.addEventListener('pointermove', (e) => {
+  el.addEventListener('pointermove', (e) => {
       if (!armed) return;
       const dx = e.clientX - startX;
       const dy = e.clientY - startY;
       if (Math.abs(dx) > 10 || Math.abs(dy) > 10) panned = true;
-    }, { passive: true });
-  }
-
-  el.addEventListener('pointerup', (e) => {
-    if (!armed) return;
-    armed = false;
-    if (allowPan) {
-      if (!panned) fire(e);
-      return;
-    }
-    if (!immediate) fire(e);
-  });
-  el.addEventListener('pointercancel', () => { armed = false; panned = false; });
+  }, { passive: true });
+  el.addEventListener('pointerup', () => { armed = false; });
+  el.addEventListener('pointercancel', () => { armed = false; panned = true; });
   el.addEventListener('click', (e) => {
-    if (fromPtr || immediate || allowPan) {
-      e.preventDefault();
-      e.stopPropagation();
-      return;
-    }
-    instantPress(el);
-    fire(e);
+    // Native click handles touch release, mouse and keyboard once. Do not move
+    // tiles on pointerdown: that steals scrolling and loses the release target.
+    if (el.disabled || (panned && e.detail !== 0)) return;
+    panned = false;
+    handler(e);
   });
 }
 
@@ -722,6 +711,7 @@ function openTutorial() {
   state.tipPage = 0;
   renderTutorialPage();
   tipEl.classList.remove('hidden');
+  syncOverlayBlock();
 }
 
 
@@ -776,12 +766,33 @@ function isOverlayBlocking() {
     (wrongTipEl && !wrongTipEl.classList.contains('hidden'))
     || (fxPop && !fxPop.classList.contains('hidden'))
     || (levelClearEl && !levelClearEl.classList.contains('hidden'))
+    || state.wrongbookOpen
+    || (tipEl && !tipEl.classList.contains('hidden'))
+    || (winEl && !winEl.classList.contains('hidden'))
   );
 }
 
 /** R31：提示／答對／通關彈窗開時鎖頂欄與關內離關掣，避免誤觸回主頁／農場 */
+let focusedModal = null;
+let modalReturnFocus = null;
 function syncOverlayBlock() {
-  document.body.classList.toggle('tyy-overlay-open', isOverlayBlocking());
+  const modal = [wrongTipEl, fxPop, wrongbookPanel, levelClearEl, winEl, tipEl]
+    .find((el) => el && !el.classList.contains('hidden')) || null;
+  document.body.classList.toggle('tyy-overlay-open', !!modal);
+  document.documentElement.classList.toggle('tyy-overlay-open', !!modal);
+  for (const el of [document.getElementById('topbar'), levelPanel, mapLabels, titleEl, difficultyEl, btnHomeMap]) {
+    if (el) el.inert = !!modal;
+  }
+  if (modal && modal !== focusedModal) {
+    if (!focusedModal) modalReturnFocus = document.activeElement;
+    modal.setAttribute('role', 'dialog');
+    modal.setAttribute('aria-modal', 'true');
+    modal.querySelector('button:not([disabled]):not(.hidden)')?.focus({ preventScroll: true });
+  } else if (!modal && focusedModal && modalReturnFocus?.isConnected) {
+    modalReturnFocus.focus({ preventScroll: true });
+    modalReturnFocus = null;
+  }
+  focusedModal = modal;
 }
 
 function showLevelClearThenMap() {
@@ -791,11 +802,7 @@ function showLevelClearThenMap() {
   syncOverlayBlock();
   speak('本關完成！');
   clearTimeout(hideLevelClear._t);
-  // 仍有自動返回，亦可按「返回農場」立即回 map
-  hideLevelClear._t = setTimeout(() => {
-    hideLevelClear();
-    showMap();
-  }, 2800);
+  // Let the student read the result and explicitly return to the map.
 }
 
 function returnToMapFromLevelClear() {
@@ -833,14 +840,8 @@ function showFx(ok, extra) {
   }
   fxPop?.classList.remove('hidden');
   syncOverlayBlock();
-  // R18：正確回饋後自動下一題；仍可按「繼續」立刻進
+  // Keep the explanation and its button until the student chooses Continue.
   clearTimeout(fxTimer);
-  fxTimer = setTimeout(() => {
-    if (!state.pendingAdvance) return;
-    hideFx();
-    state.pendingAdvance = false;
-    advanceAfterCorrect();
-  }, Math.max(2200, BALANCE.fxOkMs || 1100));
 }
 
 function isEmptyPraiseHint(s) {
@@ -886,14 +887,42 @@ function pointer(e) {
   return { x: e.clientX, y: e.clientY };
 }
 
+const textureCache = new Map();
 function loadTex(url) {
-  return new Promise((resolve, reject) => {
-    texLoader.load(url, (t) => {
+  if (textureCache.has(url)) return textureCache.get(url);
+  const job = new Promise((resolve, reject) => {
+    const attempt = (retry) => texLoader.load(retry ? `${url}?retry=${retry}` : url, (t) => {
       t.colorSpace = THREE.SRGBColorSpace;
       resolve(t);
-    }, undefined, reject);
+    }, undefined, (error) => {
+      if (retry < 2) setTimeout(() => attempt(retry + 1), 200 * (retry + 1));
+      else { textureCache.delete(url); reject(error); }
+    });
+    attempt(0);
   });
+  textureCache.set(url, job);
+  return job;
 }
+
+function syncSceneBackground() {
+  if (!sceneBackground) return;
+  const path = state.scene === 'level' ? BG[state.levelId]
+    : `art/bg/hub_bg_${getHubMode()}.png`;
+  if (path && sceneBackground.dataset.path !== path) {
+    sceneBackground.dataset.path = path;
+    sceneBackground.dataset.retry = '0';
+    sceneBackground.src = path;
+  }
+}
+sceneBackground?.addEventListener('error', () => {
+  const path = sceneBackground.dataset.path;
+  const retry = Number(sceneBackground.dataset.retry || 0) + 1;
+  if (!path || retry > 2) return;
+  sceneBackground.dataset.retry = String(retry);
+  setTimeout(() => {
+    if (sceneBackground.dataset.path === path) sceneBackground.src = `${path}?retry=${retry}`;
+  }, retry * 250);
+});
 
 
 /** R35：Desktop（闊螢幕／精細指標）永遠 landscape，禁讀／切 portrait */
@@ -926,7 +955,8 @@ function applyHubBackground() {
   if (!farmMesh) return;
   const mode = getHubMode();
   const tex = mode === 'portrait' ? hubTexPortrait : hubTexLandscape;
-  if (!tex) return;
+  if (!tex) { farmMesh.material.visible = false; return; }
+  farmMesh.material.visible = true;
   // 模式未變且已是同一張貼圖 → 唔重設（禁輪播／resize 無故換圖源）
   if (hubModeCached === mode && farmMesh.material.map === tex) return;
   const prevMode = hubModeCached;
@@ -935,6 +965,7 @@ function applyHubBackground() {
     farmMesh.material.map = tex;
     farmMesh.material.color.set(0xffffff);
     farmMesh.material.needsUpdate = true;
+    farmMesh.material.visible = true;
     hubMapChangeCount += 1;
   } else if (prevMode !== mode) {
     // 模式變但貼圖偶發相同（未載入）仍記一次，方便自測
@@ -1030,6 +1061,7 @@ function syncHubScrollMode() {
 function resize() {
   syncTopbarHeightVar();
   syncHubScrollMode();
+  syncSceneBackground();
   const vw = window.innerWidth;
   const vh = window.innerHeight;
   const hubScroll = isPortraitHubScroll();
@@ -1047,7 +1079,7 @@ function resize() {
   }
   const w = vw;
   const h = contentH;
-  renderer.setSize(w, h, false);
+  renderer?.setSize(w, h, false);
   const aspect = w / h;
   const viewH = 10;
   const viewW = viewH * aspect;
@@ -1096,11 +1128,8 @@ function resize() {
 }
 
 async function initThree() {
-  renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false });
-  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
   scene = new THREE.Scene();
   // R25 letterbox：草地綠／淡天空，禁刺眼黑
-  scene.background = new THREE.Color(0xa8c98a);
   camera = new THREE.OrthographicCamera(-8, 8, 5, -5, 0.1, 100);
   camera.position.z = 10;
 
@@ -1118,18 +1147,36 @@ async function initThree() {
   );
   farmMesh.position.z = 0;
   scene.add(farmMesh);
+  farmMesh.material.visible = false;
+  bgMesh.material.visible = false;
+  // The native image keeps the game usable when iOS loses a WebGL context.
+  try {
+    renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+    renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+  } catch (_) {
+    document.body.classList.add('no-webgl');
+  }
+  canvas.addEventListener('webglcontextlost', (event) => {
+    event.preventDefault();
+    document.body.classList.add('no-webgl');
+    syncSceneBackground();
+  });
+  canvas.addEventListener('webglcontextrestored', () => {
+    if (renderer) document.body.classList.remove('no-webgl');
+    resize();
+  });
 
   // R11：Hub 貼圖加時限，唔永久卡住 loading
   const hubDeadline = new Promise((resolve) => setTimeout(resolve, 4500));
   try {
     const hubJob = Promise.all([
-      loadTex('art/bg/hub_bg_landscape.png'),
-      loadTex('art/bg/hub_bg_portrait.png')
-    ]).then(([land, port]) => {
-      hubTexLandscape = land;
-      hubTexPortrait = port;
-      applyHubBackground();
-    });
+      loadTex('art/bg/hub_bg_landscape.png').then((tex) => {
+        hubTexLandscape = tex; applyHubBackground();
+      }).catch((e) => console.warn('landscape background unavailable', e)),
+      loadTex('art/bg/hub_bg_portrait.png').then((tex) => {
+        hubTexPortrait = tex; applyHubBackground();
+      }).catch((e) => console.warn('portrait background unavailable', e))
+    ]);
     await Promise.race([hubJob, hubDeadline]);
     if (!hubTexLandscape && !hubTexPortrait) {
       // 逾時：背景繼續載，先放行 title
@@ -1137,14 +1184,6 @@ async function initThree() {
     }
   } catch (e) {
     console.warn('hub_bg load fail', e);
-    try {
-      const farmTex = await loadTex('art/2d/farm_map.png');
-      farmMesh.material.map = farmTex;
-      farmMesh.material.color.set(0xffffff);
-      farmMesh.material.needsUpdate = true;
-    } catch (e2) {
-      console.warn('farm_map load fail', e2);
-    }
   }
 
   activeSpots().forEach((spot) => {
@@ -1163,6 +1202,7 @@ async function initThree() {
   );
   kidMesh.position.set(-2.4, -2.4, 0.25);
   scene.add(kidMesh);
+  kidMesh.material.visible = false;
 
   cowMesh = new THREE.Mesh(
     new THREE.PlaneGeometry(1.6, 1.15),
@@ -1170,6 +1210,7 @@ async function initThree() {
   );
   cowMesh.position.z = 0.22;
   scene.add(cowMesh);
+  cowMesh.material.visible = false;
 
   window.addEventListener('resize', () => { syncTopbarHeightVar(); resize(); });
   window.addEventListener('orientationchange', () => {
@@ -1189,6 +1230,7 @@ function preloadSecondaryArt() {
       kidMesh.material.alphaTest = 0.05;
       kidMesh.material.depthWrite = false;
       kidMesh.material.needsUpdate = true;
+      kidMesh.material.visible = true;
     }
   }).catch(() => {});
   Promise.all([
@@ -1200,6 +1242,7 @@ function preloadSecondaryArt() {
     if (cowMesh) {
       cowMesh.material.map = cowTexA;
       cowMesh.material.needsUpdate = true;
+      cowMesh.material.visible = true;
     }
   }).catch((e) => console.warn('cow load fail', e));
   loadTex('art/2d/npc_farmer.png').catch(() => {});
@@ -1226,7 +1269,7 @@ function buildMapLabels() {
     stamp.alt = '已完成';
     el.appendChild(stamp);
     if (i === 0) el.classList.add('glow');
-    onPointerActivate(el, () => enterLevel(spot.levelId), { immediate: true, allowPan: true });
+    onPointerActivate(el, () => enterLevel(spot.levelId));
     mapLabels.appendChild(el);
   });
   layoutHotspotLabels();
@@ -1250,15 +1293,22 @@ function refreshMapLabels() {
 function setLevelBackground(levelId) {
   const url = BG[levelId];
   if (!url) { bgMesh.visible = false; return; }
+  syncSceneBackground();
+  bgMesh.visible = false;
+  farmMesh.visible = false;
   loadTex(url).then((tex) => {
+    if (state.scene !== 'level' || state.levelId !== levelId) return;
     bgMesh.material.map = tex;
     bgMesh.material.color.set(0xffffff);
     bgMesh.material.needsUpdate = true;
+    bgMesh.material.visible = true;
     bgMesh.visible = true;
     farmMesh.visible = false;
     if (cowMesh) cowMesh.visible = false;
     resize();
-  }).catch(() => { bgMesh.visible = false; });
+  }).catch(() => {
+    if (state.scene === 'level' && state.levelId === levelId) bgMesh.visible = false;
+  });
 }
 
 function setHomeVisible(showTop, showMap) {
@@ -1308,7 +1358,10 @@ function showTitle() {
   try { window.scrollTo(0, 0); } catch (_) {}
   try { if (renderer) resize(); } catch (_) {}
   hideFx();
+  hideWrongTip();
   hideLevelClear();
+  setWrongbookOpen(false);
+  setVolumePanelOpen(false);
   preloadTutorialPages();
   titleEl.classList.remove('hidden');
   difficultyEl.classList.add('hidden');
@@ -1323,6 +1376,7 @@ function showTitle() {
   setHomeVisible(false, false);
   goalEl.textContent = '田園語遊';
   progressEl.textContent = '';
+  syncOverlayBlock();
 }
 
 function showDifficulty() {
@@ -1333,6 +1387,10 @@ function showDifficulty() {
   try { window.scrollTo(0, 0); } catch (_) {}
   try { if (renderer) resize(); } catch (_) {}
   hideFx();
+  hideWrongTip();
+  hideLevelClear();
+  setWrongbookOpen(false);
+  setVolumePanelOpen(false);
   refreshSessionQueues();
   preloadTutorialPages();
   titleEl.classList.add('hidden');
@@ -1345,11 +1403,13 @@ function showDifficulty() {
   setHomeVisible(false, false);
   goalEl.textContent = '請選擇難度';
   progressEl.textContent = '';
+  syncOverlayBlock();
 }
 
 function dismissTip() {
   state.tipSeen = true;
   tipEl.classList.add('hidden');
+  syncOverlayBlock();
 }
 
 /** R37：五關全通稱讚畫面（文案已畫入 clear_all_five） */
@@ -1366,6 +1426,7 @@ function showClearAllFive() {
   levelPanel.classList.add('hidden');
   mapLabels.classList.add('hidden');
   winEl.classList.remove('hidden');
+  syncOverlayBlock();
   setHomeVisible(false, false);
   goalEl.textContent = '五關完成';
   progressEl.textContent = '完成 5/5';
@@ -1387,7 +1448,10 @@ function showMap() {
   state.locked = false;
   setInLevelHud(false);
   hideFx();
+  hideWrongTip();
   hideLevelClear();
+  setWrongbookOpen(false);
+  setVolumePanelOpen(false);
   titleEl.classList.add('hidden');
   difficultyEl.classList.add('hidden');
   state.levelId = null;
@@ -1411,6 +1475,7 @@ function showMap() {
   }
   try { window.scrollTo(0, 0); } catch (_) {}
   resize();
+  syncOverlayBlock();
 }
 
 function enterLevel(levelId) {
@@ -1418,6 +1483,8 @@ function enterLevel(levelId) {
   const level = LEVELS[levelId];
   if (!level) return;
   hideLevelClear();
+  setWrongbookOpen(false);
+  setVolumePanelOpen(false);
   dismissTip();
   state.tipSeen = true;
   tipEl.classList.add('hidden');
@@ -1464,6 +1531,7 @@ function enterLevel(levelId) {
     }
   }
   renderItem();
+  resize();
   layoutKidOnSpot();
   if (kidMesh) kidMesh.visible = true;
   beep('tap');
@@ -1525,7 +1593,7 @@ function renderItem() {
           btn.className = 'char-btn';
           btn.textContent = ch;
           btn.dataset.index = String(idx);
-          onPointerActivate(btn, () => onTapSentenceChar(btn, idx, item), { immediate: true });
+          onPointerActivate(btn, () => onTapSentenceChar(btn, idx, item));
           sentenceCharsEl.appendChild(btn);
         }
       });
@@ -1539,7 +1607,7 @@ function renderItem() {
       btn.type = 'button';
       btn.className = 'tile';
       btn.textContent = c.text;
-      onPointerActivate(btn, () => onTapChoice(btn, c, item), { immediate: true });
+      onPointerActivate(btn, () => onTapChoice(btn, c, item));
       tilesEl.appendChild(btn);
     });
   } else {
@@ -1707,7 +1775,7 @@ function enableClickToSlot(el) {
     slot.appendChild(unit);
     // R18：最後一格填入即自動判定（唔使核對）
     if (!firstEmptySlot()) checkDrag();
-  }, { immediate: true });
+  });
 }
 
 function enableDragToSlot(el) {
@@ -2115,6 +2183,9 @@ if (btnTipNext) onPointerActivate(btnTipNext, () => {
   renderTutorialPage();
   beep('tap');
 });
+if (btnStoryRetry) onPointerActivate(btnStoryRetry, () => {
+  if (state.scene === 'level' && state.levelId === 'L5_picture_sentence') setStoryPic(state.currentItem?.pic);
+});
 if (btnWrongTipOk) onPointerActivate(btnWrongTipOk, () => {
   // R31：只關提示；絕對不離關、不進題
   hideWrongTip();
@@ -2130,8 +2201,17 @@ if (btnFxOk) onPointerActivate(btnFxOk, () => {
   }
 });
 
+let lastFrameTime = 0;
+const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 function animate(now) {
   requestAnimationFrame(animate);
+  if (!renderer || now - lastFrameTime < (reducedMotion.matches ? 200 : 1000 / 30)) return;
+  lastFrameTime = now;
+  if (reducedMotion.matches) {
+    camera.position.set(0, 0, 10);
+    renderer.render(scene, camera);
+    return;
+  }
   if (now < kickUntil) {
     camera.position.x = (Math.random() - 0.5) * 0.06;
     camera.position.y = (Math.random() - 0.5) * 0.06;
@@ -2156,7 +2236,7 @@ function animate(now) {
   if (kidMesh && (state.scene === 'title' || state.scene === 'map' || state.scene === 'level')) {
     kidMesh.position.y = kidBase.y + Math.sin(now / 420) * 0.035;
   }
-  renderer.render(scene, camera);
+  renderer?.render(scene, camera);
 }
 
 showLoading();
@@ -2325,7 +2405,11 @@ try {
         wrongBody: wrongTipBody?.textContent || '',
         topbarZ: getComputedStyle(document.getElementById('topbar')).zIndex,
         wrongZ: getComputedStyle(wrongTipEl).zIndex,
-        fxZ: getComputedStyle(fxPop).zIndex
+        fxZ: getComputedStyle(fxPop).zIndex,
+        backgroundVisible: !!bgMesh?.visible,
+        backgroundSrc: bgMesh?.material?.map?.image?.src || '',
+        nativeBackgroundSrc: sceneBackground?.getAttribute('src') || '',
+        noWebgl: document.body.classList.contains('no-webgl')
       };
     },
     forceL5(diff, rawItems) {

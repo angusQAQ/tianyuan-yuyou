@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
   <title>田園語遊</title>
+  <meta name="app-version" content="2026.12.02.1" />
   <meta name="theme-color" content="#c8e6c0" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
@@ -13,13 +14,14 @@
   <link rel="icon" type="image/png" sizes="192x192" href="art/ui/icon-192.png" />
   <link rel="icon" type="image/png" sizes="512x512" href="art/ui/app_icon.png" />
   <link rel="manifest" href="manifest.webmanifest" />
-  <link rel="stylesheet" href="style.css" />
+  <link rel="stylesheet" href="style.css?v=2026.12.02.1" />
 </head>
 <body>
   <div id="app">
     <div id="loading" aria-live="polite" aria-busy="true">
       <img id="loading-art" src="art/ui/loading.png" alt="" />
     </div>
+    <img id="scene-background" src="art/bg/hub_bg_landscape.png" alt="" aria-hidden="true" />
     <canvas id="game"></canvas>
     <div id="hud">
       <div id="topbar">
@@ -54,10 +56,15 @@
       <div id="map-labels"></div>
       <button type="button" id="btn-home-map" class="hidden">回主頁</button>
       <div id="level-panel" class="hidden">
+        <div id="level-content">
         <div id="npc-row"><img id="npc-portrait" alt="" /><div id="npc-line"></div></div>
         <div id="story-zone" class="zone hidden">
           <div class="zone-label">故事圖</div>
           <img id="story-pic" alt="故事圖" />
+          <div id="story-status" class="hidden" role="status">
+            <p id="story-status-text"></p>
+            <button type="button" id="btn-story-retry" class="hidden">重試載入故事圖</button>
+          </div>
         </div>
         <div id="question-zone" class="zone">
           <div class="zone-label">題目</div>
@@ -71,6 +78,7 @@
         <div id="pool-zone" class="zone">
           <div class="zone-label" id="pool-label">請選擇答案</div>
           <div id="tiles"></div>
+        </div>
         </div>
         <div id="level-actions">
           <button type="button" id="btn-hint">提示</button>
@@ -150,13 +158,16 @@
       </div>
     </div>
   </div>
-  <script type="importmap">
-  {
-    "imports": {
-      "three": "https://unpkg.com/three@0.160.0/build/three.module.js"
-    }
-  }
+  <div id="startup-error" class="hidden" role="alert">
+    <p>遊戲載入未完成，請檢查網絡後再試。</p>
+    <button type="button" onclick="location.reload()">重新載入</button>
+  </div>
+  <script type="module">
+    const version = document.querySelector('meta[name="app-version"]').content;
+    import(`./js/main.js?v=${encodeURIComponent(version)}`).catch(() => {
+      document.getElementById('loading').classList.add('hidden');
+      document.getElementById('startup-error').classList.remove('hidden');
+    });
   </script>
-  <script type="module" src="js/main.js"></script>
 </body>
 </html>

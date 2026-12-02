@@ -82,7 +82,7 @@
 
 ### 7. 單一關卡結束
 
-該關題目全部完成後，會出現完結畫面，然後自動返回農場總圖。該地點會蓋上完成印章，可再選其他地點。
+該關題目全部完成後，會出現完結畫面，點「返回農場」回到總圖。該地點會蓋上完成印章，可再選其他地點。答對解釋也會保留至點「繼續」，方便讀完後再進下一題。
 
 ### 8. 五關都完成
 
@@ -141,6 +141,7 @@ Surge 固定發布網址為 [https://tianyuan-yuyou.surge.sh](https://tianyuan-y
 
 - 每次推送至 `main`，GitHub Pages 部署及 `.github/workflows/deploy-surge.yml` 會各自執行；須確認兩者均成功。
 - Pull request 只執行安裝、檢查和建置，不會部署。
+- Surge 發布前會執行完整遊戲回歸測試；發布後再對 GitHub Pages 和 Surge 各自執行桌面 Chromium、桌面 WebKit 及 iPhone WebKit 的線上測試。報告與失敗截圖會保存在 Actions artifacts 七天。
 - 可到 [Actions → Build and deploy to Surge](https://github.com/angusQAQ/tianyuan-yuyou/actions/workflows/deploy-surge.yml) 選擇 **Run workflow**，使用 `main` 手動發布。
 - 建置會先檢查 JavaScript 語法，再把 `index.html`、CSS、manifest、`js/`、`art/`、`audio/` 複製至 `dist/`。只有 `dist/` 會發布，建置結果亦會保存為 Actions artifact 七天。
 - 部署後會透過 HTTPS 下載首頁，與本次建置的 `index.html` 比對。請確認 Actions 的部署和驗證步驟均成功；缺少憑證或網域權限時會失敗，不代表網站已上線。
@@ -153,7 +154,20 @@ npm run build
 python3 -m http.server 3000 --bind 0.0.0.0 --directory dist
 ```
 
-需要從本機發布時，先建置，再於已安全設定 `SURGE_TOKEN`、`SURGE_LOGIN`（及選填 `SURGE_DOMAIN`）的環境執行 `npm run deploy`。瀏覽器仍需連線 `unpkg.com` 載入 Three.js。
+需要從本機發布時，先建置，再於已安全設定 `SURGE_TOKEN`、`SURGE_LOGIN`（及選填 `SURGE_DOMAIN`）的環境執行 `npm run deploy`。Three.js 0.160.0 已隨網站提供於 `js/vendor/`，授權見同目錄的 `THREE-LICENSE.txt`；遊玩時無需連線外部 CDN。WebGL 不可用或中斷時，會使用原生圖片背景繼續答題。
+
+### 遊戲回歸檢查
+
+```bash
+npm ci
+npx playwright install --with-deps chromium webkit
+npm run test:assets
+npm test
+```
+
+測試涵蓋桌面 Chromium／WebKit、iPhone 尺寸的觸控模擬及 WebKit 豎屏和橫屏，逐題完成五關與三種難度，並檢查錯答重試、提示、錯題本、音量、教學、旋轉、背景重試和載入失敗復原。WebKit 是 Safari 引擎測試；iPhone 真機、瀏覽器網址列及安全區仍需實機確認。
+
+可用 `QA_BASE_URL` 指定網站網址作線上檢查，或以 `QA_CHROMIUM_ONLY=1` 只跑 Chromium。雲端若已有系統 Chromium，可設定 `QA_SYSTEM_CHROMIUM=/usr/bin/chromium` 使用它。不要關閉 HTTPS 憑證驗證來讓測試通過。
 
 ---
 

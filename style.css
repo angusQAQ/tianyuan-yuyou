@@ -8,6 +8,12 @@ html, body, #app {
   -webkit-user-select: none;
 }
 #game { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+#scene-background {
+  position: absolute; inset: 0; width: 100%; height: 100%;
+  object-fit: contain; pointer-events: none; background: #a8c98a;
+  transform: scale(0.98);
+}
+body.no-webgl #game { visibility: hidden; }
 #hud { position: absolute; inset: 0; pointer-events: none; }
 #hud button, #hud .tile, #map-labels .hotspot-label, #level-clear, #win, #fx-pop, #wrong-tip, #loading, #volume-wrap, #volume-panel, #wrongbook-panel, #wrongbook-panel * {
   pointer-events: auto;
@@ -112,19 +118,20 @@ html, body, #app {
 /* R23 L5 side-by-side */
 
 /* R23 L5 side-by-side */
-@media (min-width: 900px) {
+@media (min-width: 900px), (min-width: 600px) and (max-height: 500px) {
   body.in-level #level-panel.has-story:not(.hidden) {
+    max-height: calc(100dvh - var(--tyy-topbar-h, 64px) - 16px);
+  }
+  body.in-level #level-panel.has-story #level-content {
     display: grid;
     grid-template-columns: minmax(200px, 36%) 1fr;
     grid-template-areas:
       "npc npc"
       "story question"
       "story slots"
-      "story pool"
-      "actions actions";
+      "story pool";
     column-gap: 12px;
     align-content: start;
-    max-height: calc(100vh - var(--tyy-topbar-h, 64px) - 16px);
   }
   body.in-level #level-panel.has-story #npc-row { grid-area: npc; }
   body.in-level #level-panel.has-story #story-zone {
@@ -138,7 +145,6 @@ html, body, #app {
   body.in-level #level-panel.has-story #question-zone { grid-area: question; }
   body.in-level #level-panel.has-story #slot-zone { grid-area: slots; }
   body.in-level #level-panel.has-story #pool-zone { grid-area: pool; }
-  body.in-level #level-panel.has-story #level-actions { grid-area: actions; }
 }
 @media (max-width: 899px) {
   body.in-level #level-panel.has-story #story-pic {
@@ -232,9 +238,10 @@ body.in-level #level-panel:not(.hidden) {
   text-align: center;
 }
 #story-pic.is-loading {
-  opacity: 0.72;
-  filter: saturate(0.85);
+  visibility: hidden;
 }
+#story-status { padding: 6px; color: #33691e; }
+#story-status button { min-height: 44px; margin: 8px; padding: 8px 16px; font: inherit; }
 .slot {
   position: relative;
   min-width: 76px; min-height: 60px;
@@ -316,6 +323,11 @@ body.in-level #level-panel:not(.hidden) {
 }
 #level-actions { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
 #level-actions button { min-height: 44px; }
+#level-actions {
+  position: relative; z-index: 2;
+  flex-shrink: 0; padding: 8px 0 4px;
+  background: #fffef7;
+}
 /* R33：關內無回主頁；提示左、返回農場右 */
 #level-actions #btn-hint { margin-right: auto; }
 #level-actions #btn-back { margin-left: auto; }
@@ -611,6 +623,7 @@ body.in-level #level-panel:not(.hidden) {
   bottom: 0 !important;
   inset: 0 !important;
   width: 100vw !important;
+  height: 100vh !important;
   height: 100dvh !important;
   margin: 0 !important;
   transform: none !important;
@@ -637,12 +650,14 @@ body.in-level #level-panel:not(.hidden) {
   text-align: center;
   width: min(92vw, 360px);
   max-height: min(88vh, 640px);
+  max-height: min(calc(100dvh - 32px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)), 640px);
   overflow: auto;
   box-shadow: 0 12px 28px rgba(0,0,0,0.18);
   transform: none !important;
 }
 #fx-pop img {
   width: min(40vw, 180px) !important;
+  aspect-ratio: 1;
   max-height: 28vh;
   height: auto;
   object-fit: contain;
@@ -683,6 +698,7 @@ body.in-level #level-panel:not(.hidden) {
   padding: 20px 22px;
   width: min(92vw, 420px);
   max-height: min(88vh, 640px);
+  max-height: min(calc(100dvh - 32px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)), 640px);
   overflow: auto;
   text-align: left;
   box-shadow: 0 12px 28px rgba(0,0,0,0.18);
@@ -908,6 +924,9 @@ button:active, button.press, .hotspot-label:active, .hotspot-label.press {
   transform: scale(0.96) translateY(1px);
   transition: transform 50ms ease;
 }
+.hotspot-label:active, .hotspot-label.press {
+  transform: translate(-50%, -50%) scale(0.96) translateY(1px);
+}
 .tile, .char-btn {
   transition: transform 50ms ease, box-shadow 50ms ease !important;
 }
@@ -982,7 +1001,9 @@ button:active, button.press, .hotspot-label:active, .hotspot-label.press {
 
 /* R13：已移除播音掣／tile-row／char-unit／prompt-row */
 #slots .slot {
-  min-width: 0;
+  min-width: 52px;
+  min-height: 56px;
+  flex-shrink: 0;
 }
 
 /* === R12 triple layout breakpoints === */
@@ -1144,7 +1165,7 @@ button:active, button.press, .hotspot-label:active, .hotspot-label.press {
 #wrongbook-panel {
   position: fixed !important;
   inset: 0 !important;
-  z-index: 90;
+  z-index: 240;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1156,6 +1177,7 @@ button:active, button.press, .hotspot-label:active, .hotspot-label.press {
 #wrongbook-panel .wb-card {
   width: min(520px, 94vw);
   max-height: min(78vh, 640px);
+  max-height: min(calc(100dvh - 32px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)), 640px);
   overflow: hidden;
   display: flex;
   flex-direction: column;
@@ -1195,6 +1217,7 @@ button:active, button.press, .hotspot-label:active, .hotspot-label.press {
   gap: 10px;
   padding: 4px 2px 8px;
 }
+#wrongbook-panel .wb-list[hidden] { display: none !important; }
 #wrongbook-panel .wb-item {
   border: 2px dashed #a5d6a7;
   border-radius: 14px;
@@ -1248,9 +1271,10 @@ button:active, button.press, .hotspot-label:active, .hotspot-label.press {
   color: #b71c1c !important;
   box-shadow: 0 3px 0 #e57373 !important;
 }
+#btn-wb-clear:disabled { opacity: 0.45; cursor: default; box-shadow: none !important; }
 
 /* R19：iPhone／窄豎屏關卡 — level-panel 填滿 topbar 下方至安全底 */
-@media (max-width: 480px), (max-width: 900px) and (orientation: portrait) {
+@media (max-width: 900px) {
   body.in-level #level-panel:not(.hidden) {
     top: var(--tyy-topbar-h, 56px);
     bottom: max(8px, env(safe-area-inset-bottom, 8px));
@@ -1461,6 +1485,10 @@ button:active, button.press, .hotspot-label:active, .hotspot-label.press {
     touch-action: pan-y !important;
     pointer-events: none;
   }
+  body.in-hub #scene-background {
+    top: var(--tyy-topbar-h, 64px);
+    height: var(--tyy-hub-scroll-h, 100dvh);
+  }
   body.in-hub #hud {
     position: absolute;
     inset: auto !important;
@@ -1510,4 +1538,55 @@ body.tyy-overlay-open #btn-home-map,
 body.tyy-overlay-open #level-actions,
 body.tyy-overlay-open #level-actions * {
   pointer-events: none !important;
+}
+
+/* Native touch scrolling must not pick up a tile or trigger a map location. */
+#level-panel .tile, #level-panel .slot, #level-panel .char-btn {
+  touch-action: pan-y !important;
+}
+body.in-level #level-panel:not(.hidden) { overflow: hidden; }
+#level-content {
+  display: flex; flex-direction: column; gap: 4px;
+  flex: 1 1 auto; min-height: 0; overflow-y: auto; overflow-x: hidden;
+  -webkit-overflow-scrolling: touch; overscroll-behavior: contain;
+  scroll-padding-block: 12px;
+}
+#level-content > .zone, #level-content > #npc-row { flex-shrink: 0; }
+#level-content .tile, #level-content .char-btn { scroll-margin-block: 12px; }
+#title, #difficulty { top: var(--tyy-topbar-h, 64px); overflow-y: auto; }
+#tip {
+  position: fixed; inset: 0; z-index: 230;
+  padding: max(16px, env(safe-area-inset-top, 0px)) 16px max(16px, env(safe-area-inset-bottom, 0px));
+  overflow-y: auto;
+}
+.tutorial-card { max-height: calc(100dvh - 40px); overflow-y: auto; }
+.tutorial-card .tut-frame { flex-shrink: 0; max-height: min(38dvh, 360px); }
+.tutorial-card .tip-actions { flex-shrink: 0; }
+#startup-error {
+  position: fixed; inset: 0; z-index: 300;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 20px; padding: 24px; background: #fffef7; color: #2e4a1c; text-align: center;
+}
+#startup-error button { min-height: 48px; padding: 12px 24px; font: inherit; }
+html.tyy-overlay-open, body.tyy-overlay-open,
+html.in-hub.tyy-overlay-open, body.in-hub.tyy-overlay-open { overflow: hidden !important; }
+@media (max-width: 900px) {
+  #actions button { min-height: 44px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}
+@media (max-height: 500px) {
+  #title, #difficulty { justify-content: flex-start; padding: 16px; }
+  #title-kid { width: 64px; }
+  #title #title-credit { position: static; transform: none; margin-top: 8px; }
+}
+@media (min-width: 600px) and (max-width: 900px) and (max-height: 500px) {
+  body.in-level #level-panel.has-story #level-content { display: grid; }
+  body.in-level #level-panel.has-story #story-zone {
+    position: sticky; top: 0; align-self: start;
+  }
+  body.in-level #level-panel.has-story #story-pic {
+    max-height: calc(100dvh - var(--tyy-topbar-h, 64px) - 100px);
+  }
 }
