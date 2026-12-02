@@ -2,7 +2,12 @@
 
 香港小學二年級中國語文練習遊戲（網頁版）。學生在農場地圖上選擇地點，以「點選」完成五類語文任務；答對／答錯即時回饋，完成關卡後返回總圖繼續探索。
 
-**永久試玩連結：** [https://angusqaq.github.io/tianyuan-yuyou/](https://angusqaq.github.io/tianyuan-yuyou/)
+**永久試玩連結：**
+
+| 網站 | 固定網址 |
+|------|----------|
+| GitHub Pages | [https://angusqaq.github.io/tianyuan-yuyou/](https://angusqaq.github.io/tianyuan-yuyou/) |
+| Surge | [https://tianyuan-yuyou.surge.sh](https://tianyuan-yuyou.surge.sh) |
 
 無需安裝。電腦與手機瀏覽器皆可開啟（建議直式手機或平板）。
 
@@ -105,7 +110,7 @@
 npx --yes serve .
 ```
 
-正式公開網址請用上方 **GitHub Pages** 永久連結。
+正式公開網址請用上方 **GitHub Pages** 或 **Surge** 永久連結。
 
 ---
 
@@ -113,7 +118,9 @@ npx --yes serve .
 
 部署流程：**GitHub 儲存程式碼 → GitHub Actions 檢查及建置 → 發布到 Surge → 核對線上首頁**。參考「[速攻文憑試](https://github.com/angusQAQ/hkdse-chi)」的自動部署方式。
 
-預設發布網址為 `https://tianyuan-yuyou.surge.sh`，首次成功部署後才會生效。原有 GitHub Pages 網址繼續保留。
+Surge 固定發布網址為 [https://tianyuan-yuyou.surge.sh](https://tianyuan-yuyou.surge.sh)。GitHub Pages 固定網址為 [https://angusqaq.github.io/tianyuan-yuyou/](https://angusqaq.github.io/tianyuan-yuyou/)。
+
+往後的遊戲修改以 GitHub `main` 為版本來源，同步更新 GitHub Pages 與 Surge。推送後須分別確認兩個網站的部署結果，並核對線上遊戲檔案；只有推送成功或其中一站更新成功，尚未完成兩站同步。若任何一站部署失敗，應記錄原因並修復後重試。
 
 ### 首次設定
 
@@ -126,11 +133,13 @@ npx --yes serve .
 
 可在自己的電腦以 Surge CLI 登入並取得部署 token；憑證只放入 GitHub Secrets，不要寫進原始碼、commit 或聊天訊息。另一個倉庫的 Repository secrets 不會自動共用；若已使用 Organization secrets，須確認此倉庫獲准存取。
 
+網站移交至新 Surge 帳號後，須將這兩項 Secrets 更新為有權發布該網站的新帳號資料，再執行部署流程。Mac 上的 Surge 登入不會自動更新 GitHub Secrets。
+
 若要使用另一個網站網址，在同一設定頁的 **Variables** 新增 `SURGE_DOMAIN`，例如 `your-site.surge.sh`，只填主機名稱，不含 `https://` 或路徑。帳號必須擁有該網域的發布權限。
 
 ### 自動與手動發布
 
-- 每次推送至 `main`，`.github/workflows/deploy-surge.yml` 會自動執行。
+- 每次推送至 `main`，GitHub Pages 部署及 `.github/workflows/deploy-surge.yml` 會各自執行；須確認兩者均成功。
 - Pull request 只執行安裝、檢查和建置，不會部署。
 - 可到 [Actions → Build and deploy to Surge](https://github.com/angusQAQ/tianyuan-yuyou/actions/workflows/deploy-surge.yml) 選擇 **Run workflow**，使用 `main` 手動發布。
 - 建置會先檢查 JavaScript 語法，再把 `index.html`、CSS、manifest、`js/`、`art/`、`audio/` 複製至 `dist/`。只有 `dist/` 會發布，建置結果亦會保存為 Actions artifact 七天。

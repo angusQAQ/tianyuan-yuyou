@@ -9,11 +9,13 @@
 ## 提交與同步
 
 - 每次完成更新，執行適合該變更的驗證，並建立有清楚說明的 git commit。
-- 將完成的 commit 推送至 `angusQAQ/tianyuan-yuyou` 的 `main`，以同步 GitHub 及 GitHub Pages 永久網站：<https://angusqaq.github.io/tianyuan-yuyou/>。
+- 所有遊戲修改以 `angusQAQ/tianyuan-yuyou` 的 `main` 為版本來源；將完成的 commit 推送至 `main`，並同步更新 GitHub Pages 與 Surge 兩個永久網站。
+- GitHub Pages 固定網址：<https://angusqaq.github.io/tianyuan-yuyou/>；Surge 固定網址：<https://tianyuan-yuyou.surge.sh>。README 須保留這兩個可點擊的永久網站連結。
 - 推送前確認遠端狀態，保留他人的變更；不要強制推送或覆寫歷史。
-- 網頁更新後確認 Pages 部署結果及線上內容。推送成功不等於網站部署成功；若權限、網路或部署失敗阻擋驗證，明確報告已完成及未完成的步驟。
+- 網頁更新後分別確認 GitHub Pages 與 Surge 的部署結果及線上內容，核對本次修改涉及的遊戲檔案。推送成功或只有其中一站成功，不代表兩站已同步；若權限、網路或部署失敗阻擋驗證，明確報告各站已完成及未完成的步驟，並在阻擋解除後重試。
 - `main` 推送亦會觸發 `.github/workflows/deploy-surge.yml`，將建置結果發布到 Surge；預設 `tianyuan-yuyou.surge.sh`，可由 Actions variable `SURGE_DOMAIN` 覆寫。確認 Actions 的部署及首頁核對結果，不要把推送成功當作 Surge 部署成功。憑證使用 Actions secrets `SURGE_TOKEN`、`SURGE_LOGIN`。
-- 完成回報應包含 commit 識別碼、驗證結果、推送及網站部署狀態。
+- Surge 網站已移交至使用者的新帳號。部署使用有權發布該網站的帳號；移交後須更新 Actions secrets `SURGE_TOKEN`、`SURGE_LOGIN`，不可假設舊帳號憑證仍有權限。Mac 本機登入與 GitHub Secrets 是分開的設定。
+- 完成回報應包含 commit 識別碼、驗證結果、推送狀態，以及 GitHub Pages 和 Surge 各自的部署及線上驗證結果。
 - 不要提交憑證、暫存測試產物或與更新無關的檔案。
 
 ## 開發驗證
