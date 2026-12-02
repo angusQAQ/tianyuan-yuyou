@@ -191,8 +191,8 @@ test('rotation and touch scrolling do not select tiles accidentally', async ({ p
   await start(page, 'hard');
   await enter(page, 'L3_paragraph');
   if (browserName === 'chromium' && testInfo.project.name.startsWith('iphone')) {
-    await page.locator('#tiles .tile').first().scrollIntoViewIfNeeded();
-    const box = await page.locator('#tiles .tile').first().boundingBox();
+    await page.locator('#tiles .tile').last().scrollIntoViewIfNeeded();
+    const box = await page.locator('#tiles .tile').last().boundingBox();
     const oldScroll = await page.locator('#level-content').evaluate(el => el.scrollTop);
     expect(oldScroll).toBeGreaterThan(0);
     const cdp = await page.context().newCDPSession(page);
